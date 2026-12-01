@@ -1,39 +1,79 @@
-﻿#include <conio.h>
+#include <conio.h>
 #include <iostream>
 #include <ctime>
-#include <windows.h>
 #include <cstdlib>
+#include <windows.h>
 using namespace std;
-
-const int map_size = 11;
 
 struct Samochody {
     int długosc = 1;
-    int szybkosc = 10;
+    int szybkosc = 1;
+    int droga = 0;
     int pozycja = 0;
+    bool kierunek = 0;
+    bool pasy = 0;
 };
 
-void rysuj_mape(int x, int y, Samochody tab[]) {
-    for (int i = 0; i < map_size; i++) {
-        for (int j = 0; j < map_size; j++) {
+struct DaneMapa {
+    int szerokosc_mapy = 0;
+    int wysokosc_mapy = 0;
+};
+
+DaneMapa Load_DaneMapa() {
+    DaneMapa dane_mapa;
+    FILE* file;
+    errno_t err = fopen_s(&file, "config.txt", "r");
+
+    if (err != 0 || file == nullptr) {
+        cout << "błąd wczytania pliku";
+    }
+
+    fscanf_s(file, "width=%d\n", &dane_mapa.szerokosc_mapy);
+    fscanf_s(file, "height=%d\n", &dane_mapa.wysokosc_mapy);
+    fclose(file);
+
+    return dane_mapa;
+}
+
+void rusz_samochod(int i, Samochody tab[], DaneMapa dane_mapa) {
+    tab[i].droga += tab[i].szybkosc;
+
+    if (tab[i].droga >= 10 and tab[i].kierunek == 0) {
+        tab[i].pozycja++;
+        tab[i].droga %= 10;
+    } else if (tab[i].droga >= 10 and tab[i].kierunek == 1) {
+        tab[i].pozycja--;
+        tab[i].droga %= 10;
+    }
+
+    if (tab[i].pozycja >= dane_mapa.szerokosc_mapy - 1 and tab[i].kierunek == 0) {
+        tab[i].pozycja = 0;
+    } else if (tab[i].pozycja <= 0 and tab[i].kierunek == 1) {
+        tab[i].pozycja = dane_mapa.szerokosc_mapy - 1;
+    }
+}
+
+bool rysuj_mape(int x, int y, Samochody tab[], DaneMapa dane_mapa) {
+    for (int i = 0; i < dane_mapa.wysokosc_mapy; i++) {
+        if (x == tab[i].pozycja and i == y and tab[i].pasy != 1) {
+            return 1;
+        }
+        for (int j = 0; j < dane_mapa.szerokosc_mapy; j++) {
             if (i == y && j == x) {
-                cout << "#";
-            }
-            else if (i != 0 and i != map_size - 1 and tab[i + 1].pozycja == j) {
-                cout << "=";
-            }
-            else {
-                cout << ".";
+                cout << "#"; // Żaba
+            } else if(tab[i].pasy == 1){
+                cout << "-"; // Pasy
+            } else if (tab[i].pozycja == j) {
+                cout << "="; // Samochody
+            } else {
+                cout << "."; // Pola
             }
         }
-        if (tab[i].pozycja == map_size - 1) {
-            tab[i].pozycja = 0;
-        }
-        else {
-            tab[i].pozycja++;
-        }
+        rusz_samochod(i, tab, dane_mapa);
+   
         cout << endl;
     }
+    return 0;
 }
 
 int ruch_plus(int z) {
@@ -44,88 +84,78 @@ int ruch_minus(int z) {
     return --z;
 }
 
-void rusz_zabe(int* x, int* y) {
-    int xx = *x, yy = *y;
-    char ruch = _getch();
+void rusz_zabe(int* x, int* y, DaneMapa dane_mapa) {
+    if (_kbhit()) {
+        char ruch = _getch();
+        int xx = *x, yy = *y;
 
-    if (ruch == 'w' && yy > 0) {
-        *y = ruch_minus(yy);
-    }
-    else if (ruch == 's' && yy < map_size - 1) {
-        *y = ruch_plus(yy);
-    }
-    else if (ruch == 'd' && xx < map_size - 1) {
-        *x = ruch_plus(xx);
-    }
-    else if (ruch == 'a' && xx > 0) {
-        *x = ruch_minus(xx);
+        if (ruch == 'w' && yy > 0) {
+            *y = ruch_minus(yy);
+        }
+        else if (ruch == 's' && yy < dane_mapa.wysokosc_mapy - 1) {
+            *y = ruch_plus(yy);
+        }
+        else if (ruch == 'd' && xx < dane_mapa.szerokosc_mapy - 1) {
+            *x = ruch_plus(xx);
+        }
+        else if (ruch == 'a' && xx > 0) {
+            *x = ruch_minus(xx);
+        }
     }
 }
 
-struct ObecneDane {
-    int szerokosc_mapy = 0;
-    int wysokosc_mapy = 0;
-};
+void samochody_generowanie(Samochody tab[], DaneMapa dane_mapa) {
+    srand(time(0));
+    for (int i = 0; i < dane_mapa.wysokosc_mapy; i++) {
+        tab[i].pozycja = rand() % dane_mapa.szerokosc_mapy;
+        tab[i].szybkosc = rand() % 7 + 1;
+        tab[i].droga = rand() % 11;
+        tab[i].kierunek = rand() % 2;
 
-
-
-ObecneDane Load_Obecne_dane() {
-    ObecneDane obecne_dane;
-    FILE* file;
-    errno_t err = fopen_s(&file, "config.txt", "r");
-
-    if (err != 0 || file == nullptr) {
-        cout << "błąd wczytania pliku";
+        int losuj = rand() % 8;
+        if (losuj > 6) {
+            tab[i].pasy = 1;
+        }
     }
-
-    fscanf_s(file, "width=%d\n", &obecne_dane.szerokosc_mapy);
-    fscanf_s(file, "height=%d\n", &obecne_dane.wysokosc_mapy);
-
-    return obecne_dane;
+    tab[0].pasy = 1;
+    tab[dane_mapa.wysokosc_mapy - 1].pasy = 1;
 }
 
-/*
-Samochody Load_samochody() {
-    Samochody samochody;
-    fscanf_s(file, "dlugosc=%d\n", &obecne_dane.szerokosc_mapy);
-    fscanf_s(file, "height=%d\n", &obecne_dane.wysokosc_mapy);
-    fclose(file);
-}*/
+void result (bool win) {
+    system("cls");
 
-int main()
-{
-    ObecneDane obecne_dane = Load_Obecne_dane();
-
-    int x, y, czas = 0;
-    y = obecne_dane.wysokosc_mapy - 1;
-    x = obecne_dane.szerokosc_mapy / 2;
-
-    Samochody* tab = new Samochody[obecne_dane.wysokosc_mapy - 1];
-
-    for (int i = 0; i < map_size; i++) {
-        tab[i].pozycja = rand() % (map_size - 1);
+    if (win) {
+        cout << "wygrales";
     }
+    else {
+        cout << "przegrales";
+    }
+}
+
+int main() {
+    DaneMapa dane_mapa = Load_DaneMapa(); // Wszytanie parametrów mapy
+
+    int x = dane_mapa.szerokosc_mapy / 2; // Ustalenie Pozycji startowej żaby
+    int y = dane_mapa.wysokosc_mapy - 1; 
+
+    bool win = 1;
+
+    Samochody* tab = new Samochody[dane_mapa.wysokosc_mapy];
+    samochody_generowanie(tab, dane_mapa); //Generowanie wszystkich danych dla samochodów
 
     while (y != 0) {
-        if (_kbhit()) {
-            system("cls");
-            rysuj_mape(x, y, tab);
-            rusz_zabe(&x, &y);
-        }
-        Sleep(1);
+         rusz_zabe(&x, &y, dane_mapa);
 
-        czas++;
-        if (czas == 200)
-        {
-            system("cls");
-            rysuj_mape(x, y, tab);
-            czas = 0;
-        }
+         system("cls");
+         if (rysuj_mape(x, y, tab, dane_mapa) == 1) {
+             win = 0;
+             break;
+         }
 
+        Sleep(100);
     }
 
-    system("cls");
-    rysuj_mape(x, y, tab);
+    result(win);
 
     return 0;
 }
