@@ -7,17 +7,20 @@ using namespace std;
 
 struct Samochody {
     int długosc = 1;
-    int predkosc = 1;
-    int droga = 0;
+    int droga_przejechana = 1;
+    int droga_potrzebna = 0;
     int pozycja = 0;
+    int czekaj = 0;
     bool kierunek = 0;
     bool pasy = 0;
+    bool widocznosc = 1;
 };
 
 struct DaneMapa {
     int szerokosc_mapy = 0;
     int wysokosc_mapy = 0;
     int czas = 30;
+    int predkosc = 10;
 };
 
 DaneMapa Load_DaneMapa() {
@@ -32,35 +35,53 @@ DaneMapa Load_DaneMapa() {
     fscanf_s(file, "width=%d\n", &dane_mapa.szerokosc_mapy);
     fscanf_s(file, "height=%d\n", &dane_mapa.wysokosc_mapy);
     fscanf_s(file, "czas=%d\n", &dane_mapa.czas);
+    fscanf_s(file, "predkosc=%d\n", &dane_mapa.predkosc);
     fclose(file);
 
     return dane_mapa;
 }
 
-void rusz_samochod(int i, Samochody tab[], DaneMapa dane_mapa) {
-    tab[i].droga += tab[i].predkosc;
+void rusz_samochod(Samochody tab[], DaneMapa dane_mapa) {
+    for (int i = 0; i < dane_mapa.wysokosc_mapy; i++) {
+        if (tab[i].pasy == 0) {
+            if (tab[i].czekaj == 0) {
+                tab[i].widocznosc = 1;
+                tab[i].droga_przejechana++;
 
-    // Przesuwanie samochodów w lewo/prawo
-    if (tab[i].droga >= 20 and tab[i].kierunek == 0) {
-        tab[i].pozycja++;
-        tab[i].droga %= 20;
-    } else if (tab[i].droga >= 20 and tab[i].kierunek == 1) {
-        tab[i].pozycja--;
-        tab[i].droga %= 20;
+                // Przesuwanie samochodów w lewo/prawo
+                if (tab[i].droga_przejechana >= tab[i].droga_potrzebna) {
+                    if (tab[i].kierunek == 0) {
+                        tab[i].pozycja++;
+                    }
+                    else {
+                        tab[i].pozycja--;
+                    }
+                    tab[i].droga_przejechana %= tab[i].droga_potrzebna;
+                }
+            } else {
+                tab[i].czekaj--;
+            }
+            
+
+            // Samochody wracaja na drugą strone
+            srand(time(0));
+            if (tab[i].pozycja > dane_mapa.szerokosc_mapy - 1 and tab[i].kierunek == 0) {
+                tab[i].pozycja = 0;
+                tab[i].widocznosc = 0;
+                tab[i].czekaj = rand() % 50;
+            } else if (tab[i].pozycja < 0 and tab[i].kierunek == 1) {
+                tab[i].pozycja = dane_mapa.szerokosc_mapy  - 1;
+                tab[i].widocznosc = 0;
+                tab[i].czekaj = rand() % 50;
+            }
+        }
     }
-
-
-    // Samochody wracaja na drugą strone
-    if (tab[i].pozycja > dane_mapa.szerokosc_mapy - 1 and tab[i].kierunek == 0) {
-        tab[i].pozycja = 0;
-    } else if (tab[i].pozycja < 0 and tab[i].kierunek == 1) {
-        tab[i].pozycja = dane_mapa.szerokosc_mapy - 1;
-    }
+    
 }
 
 bool rysuj_mape(int x, int y, Samochody tab[], DaneMapa dane_mapa) {
     for (int i = 0; i < dane_mapa.wysokosc_mapy; i++) {
-        if (x == tab[i].pozycja and i == y and tab[i].pasy != 1) {
+        if (tab[i].pasy != 1 and x == tab[i].pozycja and i == y) {
             return 1;
         }
         for (int j = 0; j < dane_mapa.szerokosc_mapy; j++) {
@@ -68,17 +89,13 @@ bool rysuj_mape(int x, int y, Samochody tab[], DaneMapa dane_mapa) {
                 cout << "#"; // Żaba
             } else if(tab[i].pasy == 1){
                 cout << "-"; // Pasy
-            } else if (tab[i].pozycja == j) {
+            } else if (tab[i].pozycja == j and tab[i].widocznosc == 1) {
                 cout << "="; // Samochody
             } else {
                 cout << "."; // Pola
             }
         }
-        if (tab[i].pasy == 0) {
-            rusz_samochod(i, tab, dane_mapa);
-        }
         
-   
         cout << endl;
     }
     return 0;
@@ -115,12 +132,10 @@ void rusz_zabe(int* x, int* y, DaneMapa dane_mapa) {
 void samochody_generowanie(Samochody tab[], DaneMapa dane_mapa) {
     srand(time(0));
 
-    int predkosc[] = { 2,4,5,10,20 };
-
     for (int i = 0; i < dane_mapa.wysokosc_mapy; i++) {
         tab[i].pozycja = rand() % dane_mapa.szerokosc_mapy;
-        tab[i].predkosc = predkosc[rand() % 6];
-        tab[i].droga = rand() % 11;
+        tab[i].droga_przejechana = rand() % 10;
+        tab[i].droga_potrzebna = rand() % 10 + dane_mapa.predkosc;
         tab[i].kierunek = rand() % 2;
 
         int losuj = rand() % 7;
@@ -167,9 +182,12 @@ int main() {
              break;
          }
 
+          rusz_samochod(tab, dane_mapa);
+        
+
          cout << remaining_time;
 
-         Sleep(100);
+         Sleep(16);
     }
 
     result(win);
