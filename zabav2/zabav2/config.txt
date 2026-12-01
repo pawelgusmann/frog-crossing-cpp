@@ -1,0 +1,7 @@
+szerokosc_mapy=20
+wysokokosc_mapy=30
+czas=60
+ilosc_samochodow=153
+predkosc=50
+bocian=4
+zaba=#
