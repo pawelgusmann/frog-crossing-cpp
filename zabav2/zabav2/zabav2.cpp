@@ -7,7 +7,7 @@ using namespace std;
 
 struct Samochody {
     int długosc = 1;
-    int szybkosc = 1;
+    int predkosc = 1;
     int droga = 0;
     int pozycja = 0;
     bool kierunek = 0;
@@ -17,6 +17,7 @@ struct Samochody {
 struct DaneMapa {
     int szerokosc_mapy = 0;
     int wysokosc_mapy = 0;
+    int czas = 30;
 };
 
 DaneMapa Load_DaneMapa() {
@@ -30,25 +31,29 @@ DaneMapa Load_DaneMapa() {
 
     fscanf_s(file, "width=%d\n", &dane_mapa.szerokosc_mapy);
     fscanf_s(file, "height=%d\n", &dane_mapa.wysokosc_mapy);
+    fscanf_s(file, "czas=%d\n", &dane_mapa.czas);
     fclose(file);
 
     return dane_mapa;
 }
 
 void rusz_samochod(int i, Samochody tab[], DaneMapa dane_mapa) {
-    tab[i].droga += tab[i].szybkosc;
+    tab[i].droga += tab[i].predkosc;
 
-    if (tab[i].droga >= 10 and tab[i].kierunek == 0) {
+    // Przesuwanie samochodów w lewo/prawo
+    if (tab[i].droga >= 20 and tab[i].kierunek == 0) {
         tab[i].pozycja++;
-        tab[i].droga %= 10;
-    } else if (tab[i].droga >= 10 and tab[i].kierunek == 1) {
+        tab[i].droga %= 20;
+    } else if (tab[i].droga >= 20 and tab[i].kierunek == 1) {
         tab[i].pozycja--;
-        tab[i].droga %= 10;
+        tab[i].droga %= 20;
     }
 
-    if (tab[i].pozycja >= dane_mapa.szerokosc_mapy - 1 and tab[i].kierunek == 0) {
+
+    // Samochody wracaja na drugą strone
+    if (tab[i].pozycja > dane_mapa.szerokosc_mapy - 1 and tab[i].kierunek == 0) {
         tab[i].pozycja = 0;
-    } else if (tab[i].pozycja <= 0 and tab[i].kierunek == 1) {
+    } else if (tab[i].pozycja < 0 and tab[i].kierunek == 1) {
         tab[i].pozycja = dane_mapa.szerokosc_mapy - 1;
     }
 }
@@ -69,7 +74,10 @@ bool rysuj_mape(int x, int y, Samochody tab[], DaneMapa dane_mapa) {
                 cout << "."; // Pola
             }
         }
-        rusz_samochod(i, tab, dane_mapa);
+        if (tab[i].pasy == 0) {
+            rusz_samochod(i, tab, dane_mapa);
+        }
+        
    
         cout << endl;
     }
@@ -106,14 +114,17 @@ void rusz_zabe(int* x, int* y, DaneMapa dane_mapa) {
 
 void samochody_generowanie(Samochody tab[], DaneMapa dane_mapa) {
     srand(time(0));
+
+    int predkosc[] = { 2,4,5,10,20 };
+
     for (int i = 0; i < dane_mapa.wysokosc_mapy; i++) {
         tab[i].pozycja = rand() % dane_mapa.szerokosc_mapy;
-        tab[i].szybkosc = rand() % 7 + 1;
+        tab[i].predkosc = predkosc[rand() % 6];
         tab[i].droga = rand() % 11;
         tab[i].kierunek = rand() % 2;
 
-        int losuj = rand() % 8;
-        if (losuj > 6) {
+        int losuj = rand() % 7;
+        if (losuj > 5) {
             tab[i].pasy = 1;
         }
     }
@@ -137,8 +148,9 @@ int main() {
 
     int x = dane_mapa.szerokosc_mapy / 2; // Ustalenie Pozycji startowej żaby
     int y = dane_mapa.wysokosc_mapy - 1; 
-
     bool win = 1;
+
+    time_t start_time = time(0); // Czas rozpoczęcia gry
 
     Samochody* tab = new Samochody[dane_mapa.wysokosc_mapy];
     samochody_generowanie(tab, dane_mapa); //Generowanie wszystkich danych dla samochodów
@@ -146,13 +158,18 @@ int main() {
     while (y != 0) {
          rusz_zabe(&x, &y, dane_mapa);
 
+         int remaining_time = dane_mapa.czas - static_cast<int>(difftime(time(0), start_time));
+
          system("cls");
-         if (rysuj_mape(x, y, tab, dane_mapa) == 1) {
+         
+         if (rysuj_mape(x, y, tab, dane_mapa) or remaining_time<=0) {
              win = 0;
              break;
          }
 
-        Sleep(100);
+         cout << remaining_time;
+
+         Sleep(100);
     }
 
     result(win);
