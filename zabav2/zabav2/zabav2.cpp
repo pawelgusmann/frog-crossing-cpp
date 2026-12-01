@@ -58,10 +58,11 @@ void rusz_samochod(Samochody tab[], DaneMapa dane_mapa) {
                     }
                     tab[i].droga_przejechana %= tab[i].droga_potrzebna;
                 }
-            } else {
+            }
+            else {
                 tab[i].czekaj--;
             }
-            
+
 
             // Samochody wracaja na drugą strone
             srand(time(0));
@@ -69,34 +70,59 @@ void rusz_samochod(Samochody tab[], DaneMapa dane_mapa) {
                 tab[i].pozycja = 0;
                 tab[i].widocznosc = 0;
                 tab[i].czekaj = rand() % 50;
-            } else if (tab[i].pozycja < 0 and tab[i].kierunek == 1) {
-                tab[i].pozycja = dane_mapa.szerokosc_mapy  - 1;
+            }
+            else if (tab[i].pozycja < 0 and tab[i].kierunek == 1) {
+                tab[i].pozycja = dane_mapa.szerokosc_mapy - 1;
                 tab[i].widocznosc = 0;
                 tab[i].czekaj = rand() % 50;
             }
         }
     }
-    
+
 }
 
-bool rysuj_mape(int x, int y, Samochody tab[], DaneMapa dane_mapa) {
+void rysuj_mape(DaneMapa dane_mapa, char** mapa) {
+    system("cls");
+    for (int i = 0; i < dane_mapa.wysokosc_mapy; i++) {
+        for (int j = 0; j < dane_mapa.szerokosc_mapy; j++) {
+            cout << mapa[i][j];
+        }
+        cout << endl;
+    }
+}
+
+bool stworz_mape(int x, int y, Samochody tab[], DaneMapa dane_mapa, char** mapa) {
+    bool zmiany = 0;
+    char znak;
     for (int i = 0; i < dane_mapa.wysokosc_mapy; i++) {
         if (tab[i].pasy != 1 and x == tab[i].pozycja and i == y) {
             return 1;
         }
         for (int j = 0; j < dane_mapa.szerokosc_mapy; j++) {
+            znak = mapa[i][j];
+
             if (i == y && j == x) {
-                cout << "#"; // Żaba
-            } else if(tab[i].pasy == 1){
-                cout << "-"; // Pasy
-            } else if (tab[i].pozycja == j and tab[i].widocznosc == 1) {
-                cout << "="; // Samochody
-            } else {
-                cout << "."; // Pola
+                mapa[i][j] = '#'; // Żaba
+            }
+            else if (tab[i].pasy == 1) {
+                mapa[i][j] = '-'; // Pasy
+            }
+            else if (tab[i].pozycja == j and tab[i].widocznosc == 1) {
+                mapa[i][j] = '='; // Samochody
+            }
+            else {
+                mapa[i][j] = '.'; // Pola
+            }
+
+            if (znak != mapa[i][j]) {
+                zmiany = 1;
             }
         }
-        
-        cout << endl;
+    }
+
+    if (zmiany == 1)
+    {
+        rysuj_mape(dane_mapa, mapa);
     }
     return 0;
 }
@@ -134,7 +160,7 @@ void samochody_generowanie(Samochody tab[], DaneMapa dane_mapa) {
 
     for (int i = 0; i < dane_mapa.wysokosc_mapy; i++) {
         tab[i].pozycja = rand() % dane_mapa.szerokosc_mapy;
-        tab[i].droga_przejechana = rand() % 10;
+        tab[i].droga_przejechana = rand() % 10 + dane_mapa.predkosc - 1;
         tab[i].droga_potrzebna = rand() % 10 + dane_mapa.predkosc;
         tab[i].kierunek = rand() % 2;
 
@@ -147,7 +173,7 @@ void samochody_generowanie(Samochody tab[], DaneMapa dane_mapa) {
     tab[dane_mapa.wysokosc_mapy - 1].pasy = 1;
 }
 
-void result (bool win) {
+void result(bool win) {
     system("cls");
 
     if (win) {
@@ -162,32 +188,34 @@ int main() {
     DaneMapa dane_mapa = Load_DaneMapa(); // Wszytanie parametrów mapy
 
     int x = dane_mapa.szerokosc_mapy / 2; // Ustalenie Pozycji startowej żaby
-    int y = dane_mapa.wysokosc_mapy - 1; 
+    int y = dane_mapa.wysokosc_mapy - 1;
     bool win = 1;
+
+    char** mapa = new char* [dane_mapa.wysokosc_mapy]; // Tworzymy tablicę mapy gry
+    for (int i = 0; i < dane_mapa.wysokosc_mapy; i++) {
+        mapa[i] = new char[dane_mapa.szerokosc_mapy];
+    }
 
     time_t start_time = time(0); // Czas rozpoczęcia gry
 
-    Samochody* tab = new Samochody[dane_mapa.wysokosc_mapy];
-    samochody_generowanie(tab, dane_mapa); //Generowanie wszystkich danych dla samochodów
+    Samochody* tablica_samochodow = new Samochody[dane_mapa.wysokosc_mapy];
+    samochody_generowanie(tablica_samochodow, dane_mapa); //Generowanie wszystkich danych dla samochodów
 
     while (y != 0) {
-         rusz_zabe(&x, &y, dane_mapa);
+        rusz_zabe(&x, &y, dane_mapa);
 
-         int remaining_time = dane_mapa.czas - static_cast<int>(difftime(time(0), start_time));
+        int remaining_time = dane_mapa.czas - static_cast<int>(difftime(time(0), start_time));
 
-         system("cls");
-         
-         if (rysuj_mape(x, y, tab, dane_mapa) or remaining_time<=0) {
-             win = 0;
-             break;
-         }
+        if (stworz_mape(x, y, tablica_samochodow, dane_mapa, mapa) == 1 or remaining_time <= 0) {
+            win = 0;
+            break;
+        }
 
-          rusz_samochod(tab, dane_mapa);
-        
+        rusz_samochod(tablica_samochodow, dane_mapa);
 
-         cout << remaining_time;
 
-         Sleep(16);
+        //cout << remaining_time;
+
     }
 
     result(win);
